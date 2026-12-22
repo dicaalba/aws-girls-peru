@@ -2,6 +2,15 @@
   "members": "1,707",
   "rating": "4.9",
   "totalEvents": "51",
-  "upcomingEvents": [],
-  "lastUpdated": "2026-11-23T19:48:26.656Z"
+  "upcomingEvents": [
+    {
+      "title": "re:Cap del AWS re:Invent",
+      "date": "Jue. 8 ene.",
+      "time": "5:00 p. m.",
+      "type": "Online",
+      "venue": "",
+      "url": "https://www.meetup.com/aws-girls-peru/events/317842342/"
+    }
+  ],
+  "lastUpdated": "2026-12-22T00:00:00.000Z"
 }
