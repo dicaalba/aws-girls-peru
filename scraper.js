@@ -1,66 +1,76 @@
 const https = require('https');
 const fs = require('fs');
 
-function gql(query) {
+function fetchUrl(url) {
     return new Promise((resolve, reject) => {
-        const body = JSON.stringify({ query });
-        const options = {
-            hostname: 'www.meetup.com',
-            path: '/gql2',
-            method: 'POST',
+        https.get(url, {
             headers: {
-                'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(body),
-                'User-Agent': 'Mozilla/5.0'
+                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept-Language': 'en-US,en;q=0.9'
             }
-        };
-        const req = https.request(options, (res) => {
+        }, (res) => {
             let data = '';
             res.on('data', chunk => data += chunk);
             res.on('end', () => {
-                const json = JSON.parse(data);
-                if (json.errors) reject(new Error(JSON.stringify(json.errors)));
-                else resolve(json.data);
+                if (res.statusCode !== 200) {
+                    reject(new Error(`HTTP ${res.statusCode}: ${data.slice(0, 300)}`));
+                } else {
+                    resolve(data);
+                }
             });
-        });
-        req.on('error', reject);
-        req.write(body);
-        req.end();
+        }).on('error', reject);
     });
 }
 
 async function scrape() {
-    const [membersData, pastData, upcomingData] = await Promise.all([
-        gql(`{ groupByUrlname(urlname: "aws-girls-peru") { memberships { totalCount } } }`),
-        gql(`{ groupByUrlname(urlname: "aws-girls-peru") { events(filter: { status: PAST }, first: 1) { totalCount } } }`),
-        gql(`{ groupByUrlname(urlname: "aws-girls-peru") { events { edges { node { title dateTime eventType eventUrl venue { name city } } } } } }`)
-    ]);
+    // Preservar upcomingEvents (se gestionan manualmente)
+    let existingData = { members: '1,700+', rating: '4.9', totalEvents: '50', upcomingEvents: [] };
+    try {
+        existingData = JSON.parse(fs.readFileSync('data.json', 'utf8'));
+    } catch (e) {
+        console.warn('No se pudo leer data.json, usando valores por defecto');
+    }
 
-    const members = membersData.groupByUrlname.memberships.totalCount.toLocaleString('en');
-    const totalEvents = pastData.groupByUrlname.events.totalCount.toString();
+    let members = existingData.members;
+    let totalEvents = existingData.totalEvents;
 
-    const upcomingEvents = upcomingData.groupByUrlname.events.edges.map(({ node }) => {
-        const dt = new Date(node.dateTime);
-        const tz = 'America/Lima';
-        const date = dt.toLocaleDateString('es-PE', { weekday: 'short', month: 'short', day: 'numeric', timeZone: tz });
-        const time = dt.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', timeZone: tz });
-        const type = node.eventType === 'ONLINE' ? 'Online'
-                   : node.eventType === 'HYBRID' ? 'Híbrido'
-                   : 'Presencial';
-        const venue = node.venue ? node.venue.name : '';
-        return { title: node.title, date, time, type, venue, url: node.eventUrl };
-    });
+    try {
+        const html = await fetchUrl('https://www.meetup.com/aws-girls-peru/');
+
+        // Extraer conteo de miembros: "1,763 members"
+        const membersMatch = html.match(/([\d,]+)\s+members/);
+        if (membersMatch) {
+            members = membersMatch[1];
+            console.log(`Miembros: ${members}`);
+        } else {
+            console.warn('No se encontro el conteo de miembros');
+        }
+
+        // Extraer total de eventos pasados del JSON embebido: "GroupEventConnection","totalCount":52
+        // El mayor valor corresponde a los eventos pasados
+        const eventCounts = [...html.matchAll(/"GroupEventConnection","totalCount":(\d+)/g)]
+            .map(m => parseInt(m[1], 10));
+        if (eventCounts.length > 0) {
+            totalEvents = Math.max(...eventCounts).toString();
+            console.log(`Total eventos: ${totalEvents}`);
+        } else {
+            console.warn('No se encontro el conteo de eventos');
+        }
+    } catch (e) {
+        console.error('Error scraping pagina de Meetup:', e.message);
+        console.log('Manteniendo valores existentes en data.json');
+    }
 
     const data = {
         members,
-        rating: '4.9',
+        rating: existingData.rating || '4.9',
         totalEvents,
-        upcomingEvents,
+        upcomingEvents: existingData.upcomingEvents || [],
         lastUpdated: new Date().toISOString()
     };
 
     fs.writeFileSync('data.json', JSON.stringify(data, null, 2));
-    console.log('✅ data.json actualizado:', JSON.stringify(data, null, 2));
+    console.log('data.json actualizado:', JSON.stringify(data, null, 2));
 }
 
-scrape().catch(e => { console.error('❌ Error:', e.message); process.exit(1); });
+scrape().catch(e => { console.error('Error fatal:', e.message); process.exit(1); });
