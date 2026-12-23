@@ -666,13 +666,34 @@ body {
 /* Footer */
 .footer {
     text-align: center;
-    padding: 2rem;
+    padding: 2.5rem 2rem;
     background: var(--fondo-alt);
     color: var(--texto-secundario);
-    border-top: 1px solid var(--card-shadow);
+    border-top: 1px solid rgba(124, 58, 237, 0.15);
+    -webkit-font-smoothing: antialiased;
 }
 
-.footer p + p { margin-top: 0.5rem; font-size: 0.9rem; }
+.footer-primary {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--texto-secundario);
+}
+
+.footer-credit {
+    margin-top: 0.4rem;
+    font-size: 0.78rem;
+    color: var(--texto-secundario);
+    opacity: 0.7;
+}
+
+.footer-credit a {
+    color: var(--lila);
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s;
+}
+
+.footer-credit a:hover { color: var(--fucsia); }
 
 /* FAQ links */
 .faq-item a {
